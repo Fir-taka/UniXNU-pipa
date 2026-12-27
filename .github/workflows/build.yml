@@ -17,12 +17,14 @@ jobs:
           mkdir -p "$HOME/workspace"
           cd "$HOME/workspace"
           git clone --recurse-submodules https://github.com/UniXNU/UniXNU.git
-          git clone https://github.com/EsaiJJ/UniXNU-pipa.git
+          git -C UniXNU checkout 7b1237932be1c66c85b39ddb702e1473deb1cc3b
+          git -C UniXNU submodule update --init --recursive
+          git clone --branch pipa https://github.com/BxiiDN/UniXNU-pipa.git
           git clone --recurse-submodules https://github.com/xVanTuring/uefi-pipa.git
 
-      - name: Cache UniXNU Linux Toolchain
+      - name: Restore UniXNU Linux Toolchain Cache
         id: cache-toolchain
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             /opt/unixnu
@@ -35,7 +37,16 @@ jobs:
           cd "$HOME/workspace/UniXNU"
           sudo python3 scripts/linux/setup-toolchain.py
 
-      - name: Build UEFI, Kernel, Payload, and Boot Image
+      - name: Save UniXNU Linux Toolchain Cache
+        if: always() && steps.cache-toolchain.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /opt/unixnu
+            /root/.cache/unixnu
+          key: unixnu-linux-toolchain-v1
+
+      - name: Build UEFI, Kernel, and Boot Image (iPadOS 17.7.11)
         run: |
           cd "$HOME/workspace/UniXNU"
           export UNIXNU_UEFI="$HOME/workspace/uefi-pipa"
@@ -43,7 +54,6 @@ jobs:
           ./unixnu fetch -D ../UniXNU-pipa
           for d in out/feeds/mu_basecore-*; do
             if [ -d "$d" ]; then
-              echo "Updating submodules in $d"
               git -C "$d" submodule update --init --depth 1 \
                 MdePkg/Library/BaseFdtLib/libfdt \
                 MdePkg/Library/MipiSysTLib/mipisyst \
@@ -72,7 +82,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: UniXNU-pipa-bootimg
+          name: UniXNU-pipa-ipados17
           path: |
             boot.img
             *.log
