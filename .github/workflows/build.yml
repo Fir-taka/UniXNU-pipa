@@ -35,7 +35,7 @@ jobs:
           cd "$HOME/workspace/UniXNU"
           sudo python3 scripts/linux/setup-toolchain.py
 
-      - name: Build UEFI and Boot Image
+      - name: Build UEFI, Kernel, Payload, and Boot Image
         run: |
           cd "$HOME/workspace/UniXNU"
           export UNIXNU_UEFI="$HOME/workspace/uefi-pipa"
@@ -54,11 +54,24 @@ jobs:
           done
           ./unixnu build package -D ../UniXNU-pipa
           ./unixnu build firmware -D ../UniXNU-pipa
-          ./unixnu bootimg -D ../UniXNU-pipa --dtb "$UNIXNU_UEFI/Resources/DTBs/pipa.dtb" --ramdisk none
-          cp out/pipa/boot/boot.img "$GITHUB_WORKSPACE/boot.img"
 
-      - name: Upload boot.img Artifact
+          # Build iPadOS 17.7.11 kernel + payload (fallback to --ramdisk none if Linux step fails)
+          ./unixnu ipsw fetch -D ../UniXNU-pipa 2>&1 | tee "$GITHUB_WORKSPACE/ipsw.log" || true
+          ./unixnu build kernel -D ../UniXNU-pipa 2>&1 | tee "$GITHUB_WORKSPACE/kernel.log" || true
+          if ./unixnu build payload -D ../UniXNU-pipa --unique-chip-id 0123456789abcdef 2>&1 | tee "$GITHUB_WORKSPACE/payload.log"; then
+            ./unixnu bootimg -D ../UniXNU-pipa --dtb "$UNIXNU_UEFI/Resources/DTBs/pipa.dtb"
+          else
+            ./unixnu bootimg -D ../UniXNU-pipa --dtb "$UNIXNU_UEFI/Resources/DTBs/pipa.dtb" --ramdisk none
+          fi
+
+          cp out/pipa/ipados-17.7.11-21H461/pipa/boot/boot.img "$GITHUB_WORKSPACE/boot.img"
+          ls -lh "$GITHUB_WORKSPACE/boot.img"
+
+      - name: Upload boot.img and Logs Artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: UniXNU-pipa-bootimg
-          path: boot.img
+          path: |
+            boot.img
+            *.log
