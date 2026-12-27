@@ -50,6 +50,14 @@ jobs:
         run: |
           cd "$HOME/workspace/UniXNU"
           export UNIXNU_UEFI="$HOME/workspace/uefi-pipa"
+
+          # Provide missing helper script & header expected by board.toml
+          curl -fsSL "https://raw.githubusercontent.com/DevEslam1/UniXNU-pipa-macos27/main/scripts/build-verified-root-key.py" \
+            -o ../UniXNU-pipa/scripts/build-verified-root-key.py
+          if [ ! -f "drivers/ArmCpu/ArmCpuSleep.h" ]; then
+            echo "#pragma once" > drivers/ArmCpu/ArmCpuSleep.h
+          fi
+
           ./unixnu defconfig pipa_defconfig -D ../UniXNU-pipa
           ./unixnu fetch -D ../UniXNU-pipa
           for d in out/feeds/mu_basecore-*; do
