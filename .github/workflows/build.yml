@@ -20,7 +20,17 @@ jobs:
           git clone https://github.com/EsaiJJ/UniXNU-pipa.git
           git clone --recurse-submodules https://github.com/xVanTuring/uefi-pipa.git
 
+      - name: Cache UniXNU Linux Toolchain
+        id: cache-toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            /opt/unixnu
+            /root/.cache/unixnu
+          key: unixnu-linux-toolchain-v1
+
       - name: Setup UniXNU Linux Toolchain
+        if: steps.cache-toolchain.outputs.cache-hit != 'true'
         run: |
           cd "$HOME/workspace/UniXNU"
           sudo python3 scripts/linux/setup-toolchain.py
@@ -31,6 +41,17 @@ jobs:
           export UNIXNU_UEFI="$HOME/workspace/uefi-pipa"
           ./unixnu defconfig -D ../UniXNU-pipa
           ./unixnu fetch
+          for d in out/feeds/mu_basecore-*; do
+            if [ -d "$d" ]; then
+              echo "Updating submodules in $d"
+              git -C "$d" submodule update --init --depth 1 \
+                MdePkg/Library/BaseFdtLib/libfdt \
+                MdePkg/Library/MipiSysTLib/mipisyst \
+                BaseTools/Source/C/BrotliCompress/brotli \
+                MdeModulePkg/Library/BrotliCustomDecompressLib/brotli \
+                SecurityPkg/DeviceSecurity/SpdmLib/libspdm || true
+            fi
+          done
           ./unixnu build package -D ../UniXNU-pipa
           ./unixnu build firmware -D ../UniXNU-pipa
           ./unixnu bootimg -D ../UniXNU-pipa --dtb "$UNIXNU_UEFI/Resources/DTBs/pipa.dtb" --ramdisk none
