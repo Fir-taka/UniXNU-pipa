@@ -39,8 +39,8 @@ jobs:
         run: |
           cd "$HOME/workspace/UniXNU"
           export UNIXNU_UEFI="$HOME/workspace/uefi-pipa"
-          ./unixnu defconfig -D ../UniXNU-pipa
-          ./unixnu fetch
+          ./unixnu defconfig pipa_defconfig -D ../UniXNU-pipa
+          ./unixnu fetch -D ../UniXNU-pipa
           for d in out/feeds/mu_basecore-*; do
             if [ -d "$d" ]; then
               echo "Updating submodules in $d"
@@ -55,12 +55,13 @@ jobs:
           ./unixnu build package -D ../UniXNU-pipa
           ./unixnu build firmware -D ../UniXNU-pipa
 
-          # Build iPadOS 17.7.11 kernel + payload (fallback to --ramdisk none if Linux step fails)
           ./unixnu ipsw fetch -D ../UniXNU-pipa 2>&1 | tee "$GITHUB_WORKSPACE/ipsw.log" || true
           ./unixnu build kernel -D ../UniXNU-pipa 2>&1 | tee "$GITHUB_WORKSPACE/kernel.log" || true
+
           if ./unixnu build payload -D ../UniXNU-pipa --unique-chip-id 0123456789abcdef 2>&1 | tee "$GITHUB_WORKSPACE/payload.log"; then
             ./unixnu bootimg -D ../UniXNU-pipa --dtb "$UNIXNU_UEFI/Resources/DTBs/pipa.dtb"
           else
+            rm -rf out/pipa/ipados-17.7.11-21H461/pipa/payload
             ./unixnu bootimg -D ../UniXNU-pipa --dtb "$UNIXNU_UEFI/Resources/DTBs/pipa.dtb" --ramdisk none
           fi
 
