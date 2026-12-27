@@ -46,7 +46,7 @@ jobs:
             /root/.cache/unixnu
           key: unixnu-linux-toolchain-v1
 
-            - name: Build UEFI, Kernel, and Boot Image (iPadOS 17.7.11)
+      - name: Build UEFI, Kernel, and Boot Image (iPadOS 17.7.11)
         run: |
           cd "$HOME/workspace/UniXNU"
           export UNIXNU_UEFI="$HOME/workspace/uefi-pipa"
