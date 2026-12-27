@@ -46,7 +46,7 @@ jobs:
             /root/.cache/unixnu
           key: unixnu-linux-toolchain-v1
 
-      - name: Build UEFI, Kernel, and Boot Image (iPadOS 17.7.11)
+            - name: Build UEFI, Kernel, and Boot Image (iPadOS 17.7.11)
         run: |
           cd "$HOME/workspace/UniXNU"
           export UNIXNU_UEFI="$HOME/workspace/uefi-pipa"
@@ -54,9 +54,10 @@ jobs:
           # Provide missing helper script & header expected by board.toml
           curl -fsSL "https://raw.githubusercontent.com/DevEslam1/UniXNU-pipa-macos27/main/scripts/build-verified-root-key.py" \
             -o ../UniXNU-pipa/scripts/build-verified-root-key.py
-          if [ ! -f "drivers/ArmCpu/ArmCpuSleep.h" ]; then
-            echo "#pragma once" > drivers/ArmCpu/ArmCpuSleep.h
-          fi
+          mkdir -p ../UniXNU-pipa/kits/ArmCpu drivers/ArmCpu
+          for target in drivers/ArmCpu/ArmCpuSleep.h ../UniXNU-pipa/kits/ArmCpu/ArmCpuSleep.h; do
+            echo "#pragma once" > "$target"
+          done
 
           ./unixnu defconfig pipa_defconfig -D ../UniXNU-pipa
           ./unixnu fetch -D ../UniXNU-pipa
@@ -74,6 +75,11 @@ jobs:
           ./unixnu build firmware -D ../UniXNU-pipa
 
           ./unixnu ipsw fetch -D ../UniXNU-pipa 2>&1 | tee "$GITHUB_WORKSPACE/ipsw.log" || true
+
+          # Ensure ArmCpuSleep.h exists inside assembled tree too
+          mkdir -p out/pipa/ipados-17.7.11-21H461/pipa/tree/kits/ArmCpu
+          echo "#pragma once" > out/pipa/ipados-17.7.11-21H461/pipa/tree/kits/ArmCpu/ArmCpuSleep.h
+
           ./unixnu build kernel -D ../UniXNU-pipa 2>&1 | tee "$GITHUB_WORKSPACE/kernel.log" || true
 
           if ./unixnu build payload -D ../UniXNU-pipa --unique-chip-id 0123456789abcdef 2>&1 | tee "$GITHUB_WORKSPACE/payload.log"; then
